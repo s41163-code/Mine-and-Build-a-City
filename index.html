@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mine & Castle Defense 3D</title>
+    <!-- Google Fonts: Kanit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <!-- External Libraries via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Kanit', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1a202c;
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* Glassmorphism UI Common Styles */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            color: #f8fafc;
+        }
+
+        /* Top Left Info Panel */
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 230px;
+            padding: 16px;
+            z-index: 10;
+        }
+
+        .panel-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #38bdf8;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .stat-item {
+            margin-bottom: 8px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: #94a3b8;
+            display: block;
+        }
+
+        .stat-value {
+            font-size: 13px;
+            font-weight: 700;
+            color: #f1f5f9;
+        }
+
+        .hp-bar-bg {
+            width: 100%;
+            height: 10px;
+            background: #334155;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .hp-bar-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #ef4444, #22c55e);
+            transition: width 0.3s;
+        }
+
+        /* Top Right Shop Panel */
+        #shop-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 250px;
+            padding: 14px;
+            z-index: 10;
+        }
+
+        .shop-card {
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: all 0.2s;
+        }
+
+        .shop-card:hover {
+            background: rgba(51, 65, 85, 0.9);
+            transform: scale(1.02);
+        }
+
+        .item-info-name {
+            font-weight: 700;
+            font-size: 12px;
+            color: #f8fafc;
+        }
+
+        .item-info-sub {
+            font-size: 10px;
+            color: #94a3b8;
+        }
+
+        .item-info-price {
+            font-size: 10px;
+            font-weight: 700;
+            color: #38bdf8;
+            text-align: right;
+        }
+
+        /* Bottom Action Bar */
+        #action-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 10px 20px;
+            display: flex;
+            gap: 12px;
+            z-index: 10;
+        }
+
+        .btn-action {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .btn-wave {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+        }
+
+        .btn-wave:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(239, 68, 68, 0.4);
+        }
+
+        .btn-wave:disabled {
+            background: #475569;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* Plot Selector Menu */
+        #plot-selector-popup {
+            position: absolute;
+            display: none;
+            z-index: 20;
+            transform: translate(-50%, -100%);
+            padding: 10px 12px;
+            width: 200px;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .plot-opt-btn {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            background: rgba(30, 41, 59, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .plot-opt-btn:hover {
+            background: #334155;
+            border-color: #38bdf8;
+        }
+
+        .opt-name { font-size: 11px; font-weight: 700; color: #f8fafc; }
+        .opt-cost { font-size: 10px; font-weight: 600; color: #38bdf8; }
+
+        /* Quiz Overlay & Modal */
+        #robot-badge {
+            position: absolute;
+            background: #f59e0b;
+            color: #fff;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            z-index: 5;
+            transform: translate(-50%, -100%);
+            display: none;
+        }
+
+        #quiz-modal {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .quiz-box {
+            width: 320px;
+            padding: 24px;
+            text-align: center;
+        }
+
+        .quiz-question {
+            background: #1e293b;
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 22px;
+            font-weight: 700;
+            color: #38bdf8;
+            margin: 14px 0;
+        }
+
+        .quiz-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .quiz-opt-btn {
+            padding: 12px;
+            background: #0284c7;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        /* Floating Text Effects */
+        .floating-text {
+            position: absolute;
+            font-weight: 700;
+            font-size: 15px;
+            pointer-events: none;
+            animation: floatUp 1.2s ease-out forwards;
+            z-index: 50;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-40px) scale(0.9); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container"></div>
+
+    <!-- Info Panel -->
+    <div id="info-panel" class="glass-panel">
+        <div class="panel-title">🛡️ ปราสาท & เมืองป้องกัน</div>
+        <div class="stat-item">
+            <span class="stat-label">พลังชีวิตปราสาท (HP)</span>
+            <div class="hp-bar-bg"><div id="hp-bar" class="hp-bar-fill"></div></div>
+            <span id="txt-hp" class="stat-value" style="font-size: 11px;">100 / 100</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">ทรัพยากรคงเหลือ</span>
+            <span id="txt-resources" class="stat-value">🪙 200 | 🟤 0 | 🩶 0 | 💎 0</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">คลื่นมอนสเตอร์ปัจจุบัน</span>
+            <span id="txt-wave" class="stat-value">คลื่นที่ 1</span>
+        </div>
+    </div>
+
+    <!-- Shop Panel -->
+    <div id="shop-panel" class="glass-panel">
+        <div class="panel-title">🏰 อัปเกรดฐานทัพ & ป้อมปืน</div>
+        
+        <div class="shop-card" onclick="upgradeCastle()">
+            <div>
+                <div class="item-info-name">อัปเกรดปราสาท 🏰</div>
+                <div class="item-info-sub" id="txt-castle-sub">เพิ่ม HP & เกราะ (Lv.1 -> 2)</div>
+            </div>
+            <div class="item-info-price" id="txt-castle-cost">🟤x10 🩶x5</div>
+        </div>
+
+        <div class="shop-card" onclick="buildOrUpgradeTurret()">
+            <div>
+                <div class="item-info-name">ป้อมปืนป้องกัน 🏹</div>
+                <div class="item-info-sub" id="txt-turret-sub">สร้างป้อมปืน (Lv.0 -> 1)</div>
+            </div>
+            <div class="item-info-price" id="txt-turret-cost">🪙50 🩶x10</div>
+        </div>
+
+        <div class="shop-card" onclick="repairCastle()">
+            <div>
+                <div class="item-info-name">ซ่อมแซมปราสาท 🛠️</div>
+                <div class="item-info-sub">ฟื้นฟู +50 HP</div>
+            </div>
+            <div class="item-info-price">🪙30 🟤x5</div>
+        </div>
+    </div>
+
+    <!-- Action Bar -->
+    <div id="action-bar" class="glass-panel">
+        <button id="btn-start-wave" class="btn-action btn-wave" onclick="startMonsterWave()">⚔️ เริ่มคลื่นมอนสเตอร์!</button>
+    </div>
+
+    <!-- Plot Selector Popup -->
+    <div id="plot-selector-popup" class="glass-panel">
+        <div style="font-size:12px; font-weight:700; color:#38bdf8; text-align:center; margin-bottom:4px;">⛏️ เลือกแร่ที่ต้องการขุด</div>
+        <div class="plot-opt-btn" onclick="selectAndStartMining('copper')">
+            <span class="opt-name">🟤 แร่ทองแดง</span>
+            <span class="opt-cost">ฟรี (3s)</span>
+        </div>
+        <div class="plot-opt-btn" onclick="selectAndStartMining('iron')">
+            <span class="opt-name">🩶 แร่เหล็ก</span>
+            <span class="opt-cost">-10 🪙 (6s)</span>
+        </div>
+        <div class="plot-opt-btn" onclick="selectAndStartMining('crystal')">
+            <span class="opt-name">💎 คริสตัลเวทมนตร์</span>
+            <span class="opt-cost">-30 🪙 (10s)</span>
+        </div>
+    </div>
+
+    <!-- Robot Badge & Quiz Modal -->
+    <div id="robot-badge" onclick="openQuizModal()">QUIZ 🤖</div>
+
+    <div id="quiz-modal">
+        <div class="quiz-box glass-panel">
+            <div style="font-size:16px; font-weight:700; color:#38bdf8;">🤖 หุ่นยนต์ช่วยรบ</div>
+            <div style="font-size:11px; color:#94a3b8; margin-top:4px;">ตอบถูกรับบัฟยิงป้อมปืนเร็วขึ้น +25% (15 วินาที)!</div>
+            <div id="quiz-q" class="quiz-question">12 + 15 = ?</div>
+            <div id="quiz-opts" class="quiz-options"></div>
+            <button style="background:#ef4444; color:white; border:none; padding:6px 16px; border-radius:6px; font-weight:600; cursor:pointer;" onclick="closeQuizModal()">ปิด</button>
+        </div>
+    </div>
+
+    <script>
+        /* ==================== GAME STATE ==================== */
+        const state = {
+            coins: 200, // เงินเริ่มต้น 200 บาท
+            inventory: { copper: 0, iron: 0, crystal: 0 },
+            castleHp: 100,
+            maxCastleHp: 100,
+            castleLevel: 1,
+            turretLevel: 0,
+            wave: 1,
+            isWaveActive: false,
+            activePlotId: null,
+            turretBuffTimer: 0,
+            currentQuizAnswer: 0
+        };
+
+        const MINERAL_TYPES = {
+            copper:  { name: 'ทองแดง', cost: 0,  time: 3, color: 0xb87333 },
+            iron:    { name: 'เหล็ก',   cost: 10, time: 6, color: 0xd1d5db },
+            crystal: { name: 'คริสตัล', cost: 30, time: 10, color: 0x38bdf8 }
+        };
+
+        /* ==================== AUDIO SYSTEM (TONE.JS) ==================== */
+        let synth, polySynth;
+        let isAudioInit = false;
+
+        function initAudio() {
+            if (isAudioInit) return;
+            Tone.start();
+            synth = new Tone.Synth().toDestination();
+            polySynth = new Tone.PolySynth(Tone.Synth).toDestination();
+            polySynth.set({ volume: -6 });
+            isAudioInit = true;
+        }
+
+        function playSfx(type) {
+            initAudio();
+            if (!isAudioInit) return;
+            const now = Tone.now();
+            if (type === 'mine') synth.triggerAttackRelease("E4", "16n", now);
+            else if (type === 'complete') polySynth.triggerAttackRelease(["C5", "G5"], "16n", now);
+            else if (type === 'shoot') synth.triggerAttackRelease("A5", "32n", now);
+            else if (type === 'hit') synth.triggerAttackRelease("C2", "16n", now);
+            else if (type === 'upgrade') polySynth.triggerAttackRelease(["C4", "E4", "G4", "C5"], "8n", now);
+            else if (type === 'wrong') synth.triggerAttackRelease("F2", "8n", now);
+        }
+
+        /* ==================== THREE.JS SETUP ==================== */
+        const container = document.getElementById('game-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0f172a);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 20, 26);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05;
+
+        /* ==================== LIGHTS ==================== */
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(20, 40, 20);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        /* ==================== MAP & CASTLE ==================== */
+        const islandGroup = new THREE.Group();
+        scene.add(islandGroup);
+
+        // Ground
+        const ground = new THREE.Mesh(
+            new THREE.CylinderGeometry(12, 11.5, 2, 40),
+            new THREE.MeshLambertMaterial({ color: 0x1e293b })
+        );
+        ground.position.y = -1;
+        ground.receiveShadow = true;
+        islandGroup.add(ground);
+
+        // Castle Model
+        const castleGroup = new THREE.Group();
+        castleGroup.position.set(0, 0, -4);
+        islandGroup.add(castleGroup);
+
+        function buildCastleModel(level) {
+            while(castleGroup.children.length > 0) castleGroup.remove(castleGroup.children[0]);
+            
+            const wallMat = new THREE.MeshLambertMaterial({ color: level >= 3 ? 0x475569 : 0x64748b });
+            const roofMat = new THREE.MeshLambertMaterial({ color: level >= 2 ? 0x0284c7 : 0xd97706 });
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2.5 + level * 0.4, 3.5), wallMat);
+            body.position.y = (2.5 + level * 0.4) / 2;
+            body.castShadow = true;
+            castleGroup.add(body);
+
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(3, 2, 4), roofMat);
+            roof.rotateY(Math.PI / 4);
+            roof.position.y = (2.5 + level * 0.4) + 1;
+            castleGroup.add(roof);
+        }
+        buildCastleModel(1);
+
+        // Turrets Model
+        const turretGroup = new THREE.Group();
+        turretGroup.position.set(0, 0, 0);
+        islandGroup.add(turretGroup);
+
+        function buildTurretModel(level) {
+            while(turretGroup.children.length > 0) turretGroup.remove(turretGroup.children[0]);
+            if (level === 0) return;
+
+            const mat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+            
+            // Left Turret
+            const base1 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 1.8), mat);
+            base1.position.set(-4, 0.9, -2);
+            turretGroup.add(base1);
+
+            // Right Turret
+            const base2 = base1.clone();
+            base2.position.set(4, 0.9, -2);
+            turretGroup.add(base2);
+        }
+
+        /* ==================== MINING PLOTS (5 แปลง) ==================== */
+        const miningPlots = [];
+        const plotPositions = [
+            { x: -5, z: 2 },
+            { x: -2.5, z: 4 },
+            { x: 0, z: 5 },
+            { x: 2.5, z: 4 },
+            { x: 5, z: 2 }
+        ];
+
+        plotPositions.forEach((pos, idx) => {
+            const pit = new THREE.Mesh(
+                new THREE.BoxGeometry(2, 0.2, 2),
+                new THREE.MeshLambertMaterial({ color: 0x334155 })
+            );
+            pit.position.set(pos.x, 0.1, pos.z);
+            islandGroup.add(pit);
+
+            pit.userData = { type: 'plot', plotId: idx };
+
+            miningPlots.push({
+                id: idx,
+                pos: new THREE.Vector3(pos.x, 0.2, pos.z),
+                state: 'empty',
+                progress: 0,
+                mineTime: 0,
+                mineralMesh: null,
+                targetType: null
+            });
+        });
+
+        /* ==================== ROBOT ==================== */
+        const robotGroup = new THREE.Group();
+        robotGroup.position.set(-6, 0, 0);
+        islandGroup.add(robotGroup);
+
+        const rBody = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1, 0.6), new THREE.MeshLambertMaterial({ color: 0x0ea5e9 }));
+        rBody.position.y = 0.8;
+        robotGroup.add(rBody);
+
+        /* ==================== MONSTERS & COMBAT SYSTEM ==================== */
+        const monsters = [];
+        const projectiles = [];
+        let lastTurretShot = 0;
+
+        function spawnMonster() {
+            const mGeo = new THREE.SphereGeometry(0.4, 8, 8);
+            const mMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+            const mMesh = new THREE.Mesh(mGeo, mMat);
+            
+            // Spawn from front edge
+            mMesh.position.set((Math.random() - 0.5) * 10, 0.4, 10);
+            scene.add(mMesh);
+
+            monsters.push({
+                mesh: mMesh,
+                hp: 20 + state.wave * 10,
+                speed: 1.5 + Math.random() * 0.5,
+                damage: 10 + state.wave * 2
+            });
+        }
+
+        function startMonsterWave() {
+            if (state.isWaveActive) return;
+            state.isWaveActive = true;
+            document.getElementById('btn-start-wave').disabled = true;
+
+            let spawned = 0;
+            const totalMonsters = 3 + state.wave * 2;
+
+            const interval = setInterval(() => {
+                spawnMonster();
+                spawned++;
+                if (spawned >= totalMonsters) {
+                    clearInterval(interval);
+                }
+            }, 1200);
+        }
+
+        function shootTurret(target) {
+            if (state.turretLevel <= 0) return;
+
+            const origins = [new THREE.Vector3(-4, 1.8, -2), new THREE.Vector3(4, 1.8, -2)];
+            origins.forEach(ori => {
+                const p = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.15),
+                    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+                );
+                p.position.copy(ori);
+                scene.add(p);
+
+                projectiles.push({
+                    mesh: p,
+                    target: target,
+                    speed: 12,
+                    damage: 10 + state.turretLevel * 5
+                });
+            });
+            playSfx('shoot');
+        }
+
+        /* ==================== MINING & POPUP LOGIC ==================== */
+        function openPlotPopup(id) {
+            state.activePlotId = id;
+            const popup = document.getElementById('plot-selector-popup');
+            popup.style.display = 'flex';
+            updatePlotPopupPos();
+        }
+
+        function closePlotPopup() {
+            state.activePlotId = null;
+            document.getElementById('plot-selector-popup').style.display = 'none';
+        }
+
+        function updatePlotPopupPos() {
+            if (state.activePlotId === null) return;
+            const plot = miningPlots[state.activePlotId];
+            const screenPos = plot.pos.clone().add(new THREE.Vector3(0, 1, 0)).project(camera);
+
+            const x = (screenPos.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (-(screenPos.y * 0.5) + 0.5) * window.innerHeight;
+
+            const popup = document.getElementById('plot-selector-popup');
+            popup.style.left = `${x}px`;
+            popup.style.top = `${y}px`;
+        }
+
+        function selectAndStartMining(type) {
+            if (state.activePlotId === null) return;
+            const plot = miningPlots[state.activePlotId];
+            closePlotPopup();
+
+            const config = MINERAL_TYPES[type];
+            if (state.coins < config.cost) {
+                showFloatingText("เงินไม่พอ! ❌", plot.pos, '#ef4444');
+                playSfx('wrong');
+                return;
+            }
+
+            state.coins -= config.cost;
+            updateUI();
+            playSfx('mine');
+
+            plot.state = 'mining';
+            plot.targetType = type;
+            plot.progress = 0;
+            plot.mineTime = config.time;
+
+            const mMesh = new THREE.Mesh(
+                new THREE.DodecahedronGeometry(0.35),
+                new THREE.MeshStandardMaterial({ color: config.color })
+            );
+            mMesh.position.copy(plot.pos);
+            scene.add(mMesh);
+            plot.mineralMesh = mMesh;
+        }
+
+        /* ==================== QUIZ SYSTEM ==================== */
+        function generateQuiz() {
+            const a = Math.floor(Math.random() * 20) + 5;
+            const b = Math.floor(Math.random() * 20) + 5;
+            state.currentQuizAnswer = a + b;
+
+            document.getElementById('quiz-q').innerText = `${a} + ${b} = ?`;
+            const container = document.getElementById('quiz-opts');
+            container.innerHTML = '';
+
+            const opts = [state.currentQuizAnswer];
+            while (opts.length < 4) {
+                const w = state.currentQuizAnswer + (Math.floor(Math.random() * 6) - 3);
+                if (w > 0 && !opts.includes(w)) opts.push(w);
+            }
+            opts.sort(() => Math.random() - 0.5);
+
+            opts.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-opt-btn';
+                btn.innerText = opt;
+                btn.onclick = () => {
+                    closeQuizModal();
+                    if (opt === state.currentQuizAnswer) {
+                        state.turretBuffTimer = 15;
+                        showFloatingText("บัฟยิงเร็วขึ้น +25%! ⚡", robotGroup.position, '#22c55e');
+                        playSfx('upgrade');
+                    } else {
+                        playSfx('wrong');
+                        showFloatingText("ตอบผิด! ❌", robotGroup.position, '#ef4444');
+                    }
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function openQuizModal() {
+            generateQuiz();
+            document.getElementById('quiz-modal').style.display = 'flex';
+        }
+
+        function closeQuizModal() {
+            document.getElementById('quiz-modal').style.display = 'none';
+        }
+
+        /* ==================== UPGRADES & REPAIR ==================== */
+        function upgradeCastle() {
+            const inv = state.inventory;
+            if (inv.copper >= 10 && inv.iron >= 5) {
+                inv.copper -= 10;
+                inv.iron -= 5;
+                state.castleLevel++;
+                state.maxCastleHp += 50;
+                state.castleHp = state.maxCastleHp;
+                buildCastleModel(state.castleLevel);
+                updateUI();
+                playSfx('upgrade');
+                showFloatingText(`อัปเกรดปราสาทเป็น Lv.${state.castleLevel}! 🎉`, castleGroup.position, '#38bdf8');
+            } else {
+                playSfx('wrong');
+                showFloatingText("แร่ไม่พอ! ❌", castleGroup.position, '#ef4444');
+            }
+        }
+
+        function buildOrUpgradeTurret() {
+            const inv = state.inventory;
+            if (state.coins >= 50 && inv.iron >= 10) {
+                state.coins -= 50;
+                inv.iron -= 10;
+                state.turretLevel++;
+                buildTurretModel(state.turretLevel);
+                updateUI();
+                playSfx('upgrade');
+                showFloatingText(`อัปเกรดป้อมปืนเป็น Lv.${state.turretLevel}! 🏹`, turretGroup.position, '#38bdf8');
+            } else {
+                playSfx('wrong');
+                showFloatingText("ทรัพยากรไม่พอ! ❌", turretGroup.position, '#ef4444');
+            }
+        }
+
+        function repairCastle() {
+            const inv = state.inventory;
+            if (state.coins >= 30 && inv.copper >= 5) {
+                if (state.castleHp >= state.maxCastleHp) return;
+                state.coins -= 30;
+                inv.copper -= 5;
+                state.castleHp = Math.min(state.maxCastleHp, state.castleHp + 50);
+                updateUI();
+                playSfx('complete');
+                showFloatingText("+50 HP 🛠️", castleGroup.position, '#22c55e');
+            } else {
+                playSfx('wrong');
+                showFloatingText("ทรัพยากรไม่พอ! ❌", castleGroup.position, '#ef4444');
+            }
+        }
+
+        /* ==================== UI & FLOATING TEXT ==================== */
+        function updateUI() {
+            document.getElementById('txt-hp').innerText = `${Math.ceil(state.castleHp)} / ${state.maxCastleHp}`;
+            document.getElementById('hp-bar').style.width = `${(state.castleHp / state.maxCastleHp) * 100}%`;
+            document.getElementById('txt-resources').innerText = `🪙 ${state.coins} | 🟤 ${state.inventory.copper} | 🩶 ${state.inventory.iron} | 💎 ${state.inventory.crystal}`;
+            document.getElementById('txt-wave').innerText = `คลื่นที่ ${state.wave}`;
+            
+            document.getElementById('txt-castle-sub').innerText = `เพิ่ม HP & เกราะ (Lv.${state.castleLevel} -> ${state.castleLevel + 1})`;
+            document.getElementById('txt-turret-sub').innerText = state.turretLevel === 0 ? `สร้างป้อมปืน (Lv.0 -> 1)` : `อัปเกรดป้อมปืน (Lv.${state.turretLevel} -> ${state.turretLevel + 1})`;
+        }
+
+        function showFloatingText(text, worldPos, color = '#fff') {
+            const screenPos = worldPos.clone().project(camera);
+            const x = (screenPos.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (-(screenPos.y * 0.5) + 0.5) * window.innerHeight;
+
+            const el = document.createElement('div');
+            el.className = 'floating-text';
+            el.innerText = text;
+            el.style.color = color;
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 1200);
+        }
+
+        function updateRobotBadge() {
+            const headPos = robotGroup.position.clone().add(new THREE.Vector3(0, 1.8, 0));
+            const screenPos = headPos.project(camera);
+
+            const badge = document.getElementById('robot-badge');
+            badge.style.left = `${(screenPos.x * 0.5 + 0.5) * window.innerWidth}px`;
+            badge.style.top = `${(-(screenPos.y * 0.5) + 0.5) * window.innerHeight}px`;
+            badge.style.display = 'block';
+
+            if (state.turretBuffTimer > 0) {
+                badge.innerText = `บัฟป้อมปืน (${Math.ceil(state.turretBuffTimer)}s) ⚡`;
+                badge.style.background = '#22c55e';
+            } else {
+                badge.innerText = 'QUIZ 🤖';
+                badge.style.background = '#f59e0b';
+            }
+        }
+
+        /* ==================== RAYCASTING & CLICKS ==================== */
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        window.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('#info-panel, #shop-panel, #action-bar, #quiz-modal, #robot-badge, #plot-selector-popup')) return;
+
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(scene.children, true);
+
+            if (intersects.length > 0) {
+                let obj = intersects[0].object;
+                if (obj === rBody) {
+                    closePlotPopup();
+                    openQuizModal();
+                    return;
+                }
+                if (obj.userData && obj.userData.type === 'plot') {
+                    const plot = miningPlots[obj.userData.plotId];
+                    if (plot.state === 'empty') openPlotPopup(obj.userData.plotId);
+                } else {
+                    closePlotPopup();
+                }
+            }
+        });
+
+        /* ==================== GAME LOOP ==================== */
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            controls.update();
+
+            // Buff Timer
+            if (state.turretBuffTimer > 0) {
+                state.turretBuffTimer -= delta;
+            }
+
+            // Mining Process
+            miningPlots.forEach(plot => {
+                if (plot.state === 'mining') {
+                    plot.progress += delta;
+                    if (plot.mineralMesh) {
+                        plot.mineralMesh.rotation.y += delta * 2;
+                    }
+                    if (plot.progress >= plot.mineTime) {
+                        state.inventory[plot.targetType]++;
+                        showFloatingText(`+1 แร่${MINERAL_TYPES[plot.targetType].name}`, plot.pos, '#22c55e');
+                        playSfx('complete');
+
+                        if (plot.mineralMesh) scene.remove(plot.mineralMesh);
+                        plot.mineralMesh = null;
+                        plot.state = 'empty';
+                        updateUI();
+                    }
+                }
+            });
+
+            // Turret Auto-Shooting
+            if (state.turretLevel > 0 && monsters.length > 0) {
+                const fireInterval = state.turretBuffTimer > 0 ? 0.6 : 0.8;
+                if (time - lastTurretShot > fireInterval) {
+                    shootTurret(monsters[0]);
+                    lastTurretShot = time;
+                }
+            }
+
+            // Projectiles Animation
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                if (!p.target || !p.target.mesh.parent) {
+                    scene.remove(p.mesh);
+                    projectiles.splice(i, 1);
+                    continue;
+                }
+
+                const dir = p.target.mesh.position.clone().sub(p.mesh.position).normalize();
+                p.mesh.position.add(dir.multiplyScalar(p.speed * delta));
+
+                if (p.mesh.position.distanceTo(p.target.mesh.position) < 0.5) {
+                    p.target.hp -= p.damage;
+                    playSfx('hit');
+                    scene.remove(p.mesh);
+                    projectiles.splice(i, 1);
+                }
+            }
+
+            // Monsters Animation & Logic
+            for (let i = monsters.length - 1; i >= 0; i--) {
+                const m = monsters[i];
+                if (m.hp <= 0) {
+                    state.coins += 15;
+                    showFloatingText("+15 🪙", m.mesh.position, '#f59e0b');
+                    scene.remove(m.mesh);
+                    monsters.splice(i, 1);
+                    updateUI();
+                    continue;
+                }
+
+                // Move towards Castle
+                const targetPos = castleGroup.position;
+                const dir = targetPos.clone().sub(m.mesh.position).normalize();
+                m.mesh.position.add(dir.multiplyScalar(m.speed * delta));
+
+                // Attack Castle
+                if (m.mesh.position.distanceTo(targetPos) < 2) {
+                    state.castleHp -= m.damage;
+                    playSfx('hit');
+                    showFloatingText(`-${m.damage} HP`, castleGroup.position, '#ef4444');
+                    scene.remove(m.mesh);
+                    monsters.splice(i, 1);
+
+                    if (state.castleHp <= 0) {
+                        state.castleHp = 0;
+                        alert("ปราสาทถูกทำลาย! Game Over");
+                        location.reload();
+                    }
+                    updateUI();
+                }
+            }
+
+            // Wave Complete Check
+            if (state.isWaveActive && monsters.length === 0) {
+                state.isWaveActive = false;
+                state.wave++;
+                state.coins += 50;
+                showFloatingText("ชนะคลื่นมอนสเตอร์! +50 🪙", castleGroup.position, '#22c55e');
+                document.getElementById('btn-start-wave').disabled = false;
+                updateUI();
+            }
+
+            updateRobotBadge();
+            updatePlotPopupPos();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        updateUI();
+        animate();
+    </script>
+</body>
+</html>
